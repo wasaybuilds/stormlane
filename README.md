@@ -2,7 +2,7 @@
 
 Weather-aware truck routing. Enter an origin, destination, departure time and load weight; StormLane compares up to three routes against the forecast for the hour the truck will reach each point, and recommends the safest one.
 
-- **Live app:** _added after deployment_
+- **Live app:** https://stormlane-production.up.railway.app
 - **Stack:** React + TypeScript (Vite, Tailwind, MapLibre GL, TanStack Query and Table, Radix UI, Recharts) and Django + Django REST Framework
 
 ## What it does
@@ -38,6 +38,15 @@ npm run dev
 The Vite dev server proxies `/api` to Django, so no frontend configuration is needed.
 
 **API keys.** Weather (Open-Meteo) and map tiles (OpenFreeMap) need no key. Routing uses TomTom's truck profile when `TOMTOM_API_KEY` is set. Without a key the app still runs on keyless fallbacks (OSRM's public demo server and Photon), which use a car profile and often return fewer than three routes; the app says so when that happens.
+
+## Deployment
+
+Both halves run on Railway as two services built from this repo.
+
+| Service | Root | How it runs | Variables |
+|---|---|---|---|
+| API | `backend/` | `backend/Procfile` starts gunicorn (one worker, eight threads, so the in-memory weather cache and rate limits are shared) | `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS` (the frontend URL), `TOMTOM_API_KEY` |
+| Frontend | `frontend/` | Railway builds with `npm run build` and serves `dist` as a static site | `VITE_API_URL` (the API URL, read at build time) |
 
 ## Checks
 
