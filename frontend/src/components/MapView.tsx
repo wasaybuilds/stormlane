@@ -11,7 +11,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import { useEffect, useRef, useState } from 'react'
 import type { Place, TripPlan } from '../api/types'
 import { heatmapFeatures, weightProperty, type Metric } from '../lib/heatmap'
-import { RISK, routeName } from '../lib/risk'
+import { RISK, routeLetter, routeName } from '../lib/risk'
 import { pointAlong, riskGradient } from '../lib/route'
 import { checkpointPopup } from './checkpointPopup'
 
@@ -33,6 +33,12 @@ const HEAT_RADIUS_CELLS = 1.8
 const HEAT_INTENSITY = 1.1
 const WORLD_PX_AT_ZOOM_0 = 512
 const MAX_ZOOM = 10
+
+// Same shapes as the form's origin and destination icons.
+const ORIGIN_ICON =
+  '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>'
+const DESTINATION_ICON =
+  '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>'
 
 /** Weight 0.25 / 0.5 / 0.75 / 1 are the Moderate / High / Severe / No Travel edges. */
 const HEAT_COLOR: ExpressionSpecification = [
@@ -171,7 +177,7 @@ export function MapView({
         type: 'line',
         source: id,
         layout,
-        paint: { 'line-color': '#12233f' },
+        paint: { 'line-color': '#0e1524' },
       })
       map.addLayer({
         id: routeId(route.index, 'line'),
@@ -232,8 +238,11 @@ export function MapView({
     added.sources.push(CHECKPOINTS)
     added.layers.push(CHECKPOINTS)
 
+    // The panels around the map appear with the plan; measure the new size
+    // first so the routes are fitted to the space that is really there.
+    map.resize()
     map.fitBounds(bounds, {
-      padding: { top: 70, bottom: 170, left: 60, right: 60 },
+      padding: { top: 64, bottom: 150, left: 48, right: 48 },
       duration: 800,
     })
   }, [plan, ready])
@@ -325,17 +334,37 @@ export function MapView({
   useEffect(() => {
     const map = mapRef.current
     if (!map || !ready) return
-    const pin = (place: Place | null, letter: string) => {
+    const pin = (place: Place | null, icon: string, role: string) => {
       if (!place) return null
       const node = document.createElement('div')
       node.className = 'endpoint-marker'
-      node.textContent = letter
-      node.title = place.label
+      node.innerHTML = icon // a constant from this file, never user text
+      node.title = `${role}: ${place.label}`
       return new Marker({ element: node }).setLngLat([place.lon, place.lat]).addTo(map)
     }
-    const markers = [pin(origin, 'A'), pin(destination, 'B')]
+    const markers = [
+      pin(origin, ORIGIN_ICON, 'Origin'),
+      pin(destination, DESTINATION_ICON, 'Destination'),
+    ]
     return () => markers.forEach((marker) => marker?.remove())
   }, [origin, destination, ready])
+
+  // A lettered tag on each line, so a route can be told apart without clicking.
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !ready || !plan) return
+    const tags = plan.routes.map((route) => {
+      const node = document.createElement('button')
+      node.type = 'button'
+      node.className = 'route-tag'
+      node.textContent = routeLetter(route.index)
+      node.setAttribute('aria-label', `Select ${routeName(route.index)}`)
+      node.dataset.selected = String(route.index === selectedRoute)
+      node.addEventListener('click', () => handlers.current.onSelectRoute(route.index))
+      return new Marker({ element: node }).setLngLat(pointAlong(route.geometry, 0.5)).addTo(map)
+    })
+    return () => tags.forEach((tag) => tag.remove())
+  }, [plan, selectedRoute, ready])
 
   // Where the truck is at the slider's hour, while it is still on the road.
   useEffect(() => {
