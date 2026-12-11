@@ -46,7 +46,7 @@ Both halves run on Railway as two services built from this repo.
 
 | Service | Root | How it runs | Variables |
 |---|---|---|---|
-| API | `backend/` | `backend/Procfile` starts gunicorn with two workers, which share the weather cache and rate limits through Redis | `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS` (the frontend URL), `TOMTOM_API_KEY`, `REDIS_URL` (a Railway Redis service) |
+| API | `backend/` | `backend/Procfile` starts gunicorn (one worker, eight threads, so the in-memory weather cache and rate limits are shared) | `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS` (the frontend URL), `TOMTOM_API_KEY` |
 | Frontend | `frontend/` | Railway builds with `npm run build` and serves `dist` as a static site | `VITE_API_URL` (the API URL, read at build time) |
 
 ## Checks
@@ -154,7 +154,7 @@ The search keeps each route's present travel times, so the suggestion is an esti
 
 ## Trade-offs and what I would do next
 
-- **Cache.** The cache is in memory by default, which suits one process. Setting `REDIS_URL` moves weather responses and rate-limit counters to Redis so several workers share them; the hosted app runs this way.
+- **Cache.** The cache is in memory by default, which suits one process. Setting `REDIS_URL` moves weather responses and rate-limit counters to Redis so several workers can share them. The hosted app does not need it and runs one worker without Redis.
 - **Heatmap resolution.** The corridor grid is capped at 240 points, so cells widen as the trip gets longer (from 12 miles to about 30 to 35 miles on a 1,000-mile trip). The cap is there because Open-Meteo's free tier counts every location in a request against its quota. A paid weather plan or forecast radar tiles would allow finer detail.
 - **Later-departure search.** It reuses today's routes and travel times and looks 48 hours ahead. A longer window, or re-routing for each candidate hour, would cost more provider calls.
 - **Driver hours.** Rest stops and hours-of-service limits would shift ETAs on long trips and are the next thing I would model.
