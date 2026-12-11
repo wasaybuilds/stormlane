@@ -1,0 +1,21 @@
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+extend-exclude = [".venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "C4", "RUF", "PT", "DJ"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+plugins = ["mypy_django_plugin.main", "mypy_drf_plugin.main"]
+exclude = ["\\.venv"]
+
+[tool.django-stubs]
+django_settings_module = "stormlane.settings"
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "stormlane.settings"
+python_files = ["test_*.py"]
+addopts = "-q"
