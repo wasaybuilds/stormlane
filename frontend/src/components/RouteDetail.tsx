@@ -36,7 +36,7 @@ export function RouteDetail({ plan, route, selectedCheckpoint, onSelectCheckpoin
   return (
     <section
       aria-label={`${routeName(route.index)} details`}
-      className="flex min-h-0 flex-1 flex-col"
+      className="flex flex-col lg:min-h-0 lg:flex-1"
     >
       <div className="px-4 pt-4">
         <div className="flex items-center gap-2">
@@ -54,7 +54,7 @@ export function RouteDetail({ plan, route, selectedCheckpoint, onSelectCheckpoin
         </dl>
       </div>
 
-      <Tabs defaultValue="checkpoints" className="mt-3 flex min-h-0 flex-1 flex-col">
+      <Tabs defaultValue="checkpoints" className="mt-3 flex flex-col lg:min-h-0 lg:flex-1">
         <TabsList className="px-4">
           <TabsTrigger value="checkpoints">
             Checkpoints
@@ -65,7 +65,7 @@ export function RouteDetail({ plan, route, selectedCheckpoint, onSelectCheckpoin
 
         <TabsContent
           value="checkpoints"
-          className="min-h-0 flex-1 overflow-y-auto px-2 pb-3 max-lg:max-h-[420px]"
+          className="px-2 pb-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
         >
           <CheckpointTable
             key={route.index}
@@ -75,7 +75,10 @@ export function RouteDetail({ plan, route, selectedCheckpoint, onSelectCheckpoin
           />
         </TabsContent>
 
-        <TabsContent value="conditions" className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+        <TabsContent
+          value="conditions"
+          className="px-4 py-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
+        >
           <div className="flex items-center justify-between gap-3">
             <p className="text-xs text-ink-2">
               Forecast at each checkpoint for the hour the truck arrives. Every {plan.interval_mi}{' '}

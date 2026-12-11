@@ -111,7 +111,12 @@ export function MapView({
     map.addControl(new NavigationControl({ showCompass: false }), 'top-left')
     map.on('load', () => setReady(true))
     mapRef.current = map
+    // The map is hidden and resized by the layout around it (the phone view
+    // switch, panels appearing), which the window resize event does not cover.
+    const observer = new ResizeObserver(() => map.resize())
+    observer.observe(container.current)
     return () => {
+      observer.disconnect()
       map.remove()
       mapRef.current = null
       setReady(false)
@@ -241,8 +246,17 @@ export function MapView({
     // The panels around the map appear with the plan; measure the new size
     // first so the routes are fitted to the space that is really there.
     map.resize()
+    // Leave room for the legend above and the forecast control below, scaled
+    // down on a short map so the routes still get most of the space.
+    const { clientHeight, clientWidth } = map.getContainer()
+    const side = Math.min(48, clientWidth * 0.08)
     map.fitBounds(bounds, {
-      padding: { top: 64, bottom: 150, left: 48, right: 48 },
+      padding: {
+        top: Math.min(64, clientHeight * 0.18),
+        bottom: Math.min(150, clientHeight * 0.4),
+        left: side,
+        right: side,
+      },
       duration: 800,
     })
   }, [plan, ready])

@@ -13,13 +13,16 @@ interface Props {
 export function DepartureAdvice({ advice, onPlan }: Props) {
   const later = advice.delay_h === 1 ? '1 hour later' : `${advice.delay_h} hours later`
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-accent/25 bg-accent-soft px-3 py-2.5 text-[13px]">
+    <div className="flex items-center gap-x-4 gap-y-2 rounded-lg border border-accent/25 bg-accent-soft px-3 py-2.5 text-[13px] max-md:gap-x-2.5 max-md:py-2 md:flex-wrap">
       <Clock className="size-4 shrink-0 text-accent" aria-hidden />
-      <p className="min-w-0 flex-1 basis-64 text-ink">
+      <p className="min-w-0 flex-1 text-ink md:basis-64">
         <strong className="font-semibold">Safer if you leave {formatTime(advice.departure)}</strong>{' '}
-        <span className="text-ink-2">
+        <span className="text-ink-2 max-md:hidden">
           ({later}). {routeName(advice.route_index)} would be {RISK[advice.worst_level].label} risk
           at worst, going by this forecast and today&apos;s travel times.
+        </span>
+        <span className="block text-ink-2 md:hidden">
+          {routeName(advice.route_index)}, {RISK[advice.worst_level].label} at worst
         </span>
       </p>
       <Button size="sm" onClick={() => onPlan(advice.departure)}>

@@ -48,9 +48,9 @@ export function ForecastDock({
   return (
     <section
       aria-label="Weather forecast heatmap"
-      className="rounded-xl border border-line bg-surface p-3 shadow-float"
+      className="rounded-xl border border-line bg-surface p-3 shadow-float max-md:p-2.5"
     >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 max-md:gap-x-2">
         <label className="flex cursor-pointer items-center gap-2 text-xs font-medium">
           <Switch.Root
             checked={visible}
@@ -59,7 +59,8 @@ export function ForecastDock({
           >
             <Switch.Thumb className="block size-3.5 translate-x-0.5 rounded-full bg-white shadow-sm transition-transform duration-150 data-[state=checked]:translate-x-4" />
           </Switch.Root>
-          Forecast heatmap
+          {/* The switch sits beside the metric picker; on phones that is label enough. */}
+          <span className="max-md:sr-only">Forecast heatmap</span>
         </label>
 
         <Segmented
@@ -70,14 +71,14 @@ export function ForecastDock({
           options={METRIC_OPTIONS}
         />
 
-        <output className="tabular ml-auto text-xs text-ink-2">
-          <span className="font-semibold text-ink">+{hour} h</span>
-          <span className="mx-1.5 text-line-strong">|</span>
+        <output className="tabular ml-auto text-xs text-ink-2 max-md:text-right max-md:leading-tight">
+          <span className="font-semibold text-ink max-md:block">+{hour} h</span>
+          <span className="mx-1.5 text-line-strong max-md:hidden">|</span>
           {formatTime(time)}
         </output>
       </div>
 
-      <div className="mt-3 flex items-start gap-3">
+      <div className="mt-3 flex items-start gap-3 max-md:mt-2 max-md:items-center">
         <button
           type="button"
           onClick={() => setPlaying((value) => !value)}
@@ -90,7 +91,7 @@ export function ForecastDock({
             <Play className="size-3 translate-x-px fill-current" aria-hidden />
           )}
         </button>
-        <div className="min-w-0 flex-1 pt-1">
+        <div className="min-w-0 flex-1 md:pt-1">
           <Slider.Root
             min={0}
             max={lastHour}
@@ -108,7 +109,10 @@ export function ForecastDock({
               className="block size-4 rounded-full border-2 border-accent bg-white shadow-[0_1px_3px_rgb(14_21_36/0.25)] transition-transform duration-150 hover:scale-110 active:scale-95"
             />
           </Slider.Root>
-          <div className="tabular mt-0.5 flex justify-between text-[10px] text-ink-3" aria-hidden>
+          <div
+            className="tabular mt-0.5 flex justify-between text-[10px] text-ink-3 max-md:hidden"
+            aria-hidden
+          >
             {TICKS.map((tick) => (
               <span key={tick}>{tick}</span>
             ))}

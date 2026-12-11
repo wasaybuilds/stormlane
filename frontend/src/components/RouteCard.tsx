@@ -36,7 +36,7 @@ export const RouteCard = memo(function RouteCard({
       onClick={() => onSelect(route.index)}
       className={cn(
         'w-full rounded-lg border bg-surface text-left transition-[border-color,box-shadow,background-color] duration-150',
-        'px-3.5 py-3',
+        'h-full px-3.5 py-3 max-md:py-2.5',
         selected
           ? 'border-accent shadow-[0_0_0_3px_var(--color-accent-soft)]'
           : 'border-line hover:border-line-strong hover:bg-[#fcfcfd]',
@@ -92,7 +92,7 @@ export const RouteCard = memo(function RouteCard({
         </div>
         <span className="shrink-0 text-ink-3">Arrives {formatTime(summary.arrival)}</span>
       </div>
-      <p className="tabular mt-1 text-xs text-ink-3">
+      <p className="tabular mt-1 text-xs text-ink-3 max-md:hidden">
         Average risk {summary.average_risk.toFixed(2)} on a 0 to 4 scale
       </p>
     </button>

@@ -16,6 +16,7 @@ Weather-aware truck routing. Enter an origin, destination, departure time and lo
 - Compares the routes side by side: each card shows the route as a strip coloured by risk in travel order.
 - Shows the selected route in a detail panel: a sortable checkpoint table and a chart of wind, rain or snow along the route against the risk limits.
 - Shows a weather heatmap over the trip corridor with a 0–48 hour slider. The slider can show combined risk, wind, rain or snow.
+- Works on phones and tablets: the form collapses to a one-line trip summary, the route cards swipe sideways, and a switch moves between the map and the checkpoints.
 
 ## Run it locally
 

@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
-import { CircleAlert, Info, OctagonAlert } from 'lucide-react'
+import { ArrowLeft, CircleAlert, Info, OctagonAlert } from 'lucide-react'
 import { lazy, Suspense, useCallback, useMemo, useState } from 'react'
 import { planTrip } from './api/client'
 import { AppHeader } from './components/AppHeader'
@@ -9,6 +9,9 @@ import { Legend } from './components/Legend'
 import { RouteCard } from './components/RouteCard'
 import { RouteDetail } from './components/RouteDetail'
 import { TripForm, type Trip } from './components/TripForm'
+import { TripSummary } from './components/TripSummary'
+import { Button } from './components/ui/Button'
+import { Segmented } from './components/ui/Segmented'
 import { cn } from './lib/cn'
 import type { Metric } from './lib/heatmap'
 import { routeName } from './lib/risk'
@@ -17,6 +20,17 @@ import { routeName } from './lib/risk'
 const MapView = lazy(() =>
   import('./components/MapView').then((module) => ({ default: module.MapView })),
 )
+
+type MobileView = 'map' | 'details'
+const MOBILE_VIEWS = [
+  { value: 'map', label: 'Map' },
+  { value: 'details', label: 'Checkpoints' },
+] as const
+
+// One row of route cards: swiped sideways on phones, a three-column grid above.
+const CARD_ROW =
+  'flex snap-x snap-mandatory gap-3 overflow-x-auto max-md:-mx-3 max-md:px-3 max-md:pb-1 md:grid md:grid-cols-3 md:overflow-visible'
+const CARD_SLOT = 'min-w-0 max-md:w-[84%] max-md:shrink-0 max-md:snap-center'
 
 const RANKING = [
   'Fewest No Travel miles',
@@ -34,6 +48,10 @@ export default function App() {
   const [hour, setHour] = useState(0)
   const [metric, setMetric] = useState<Metric>('risk')
   const [heatmapVisible, setHeatmapVisible] = useState(true)
+  // Below the lg breakpoint the screen shows one thing at a time: the form or
+  // the results, and within the results the map or the checkpoint panel.
+  const [formOpen, setFormOpen] = useState(false)
+  const [mobileView, setMobileView] = useState<MobileView>('map')
 
   const planning = useMutation({
     mutationFn: (trip: Trip) => planTrip(trip.request),
@@ -44,6 +62,8 @@ export default function App() {
     },
   })
   const plan = planning.isPending ? null : (planning.data ?? null)
+  const hasResults = plan !== null || planning.isPending
+  const showForm = formOpen || !hasResults
   const route = plan?.routes[selectedRoute]
   const longestMi = plan ? Math.max(...plan.routes.map((r) => r.summary.distance_mi)) : 0
   // The recommended route leads; the rest keep the provider's order.
@@ -57,6 +77,8 @@ export default function App() {
   const handleSubmit = useCallback(
     (trip: Trip) => {
       setTrip(trip)
+      setFormOpen(false)
+      setMobileView('map')
       mutate(trip)
     },
     [mutate],
@@ -85,7 +107,7 @@ export default function App() {
   const selectCheckpointInPanel = useCallback((index: number) => setSelectedCheckpoint(index), [])
 
   return (
-    <div className="flex min-h-full flex-col lg:h-full">
+    <div className="flex h-dvh flex-col overflow-hidden">
       <AppHeader
         plan={plan}
         origin={endpoints?.origin ?? null}
@@ -94,9 +116,41 @@ export default function App() {
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         {/* Trip: always in reach, so a new departure or load is one edit away. */}
-        <aside className="shrink-0 border-line bg-surface max-lg:border-b lg:w-[320px] lg:overflow-y-auto lg:border-r">
-          <section aria-label="Trip" className="p-4">
-            <h1 className="mb-3.5 text-sm font-semibold">Plan a trip</h1>
+        <aside
+          className={cn(
+            'border-line bg-surface max-lg:border-b lg:w-[320px] lg:shrink-0 lg:overflow-y-auto lg:border-r',
+            showForm ? 'max-lg:min-h-0 max-lg:flex-1 max-lg:overflow-y-auto' : 'shrink-0',
+          )}
+        >
+          {!showForm && trip && (
+            <div className="lg:hidden">
+              <TripSummary trip={trip} onEdit={() => setFormOpen(true)} />
+            </div>
+          )}
+          <section aria-label="Trip" className={cn('p-4', !showForm && 'max-lg:hidden')}>
+            <div className="mb-3.5 flex items-center justify-between gap-3">
+              <h1 className="text-sm font-semibold">Plan a trip</h1>
+              {hasResults && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="lg:hidden"
+                  onClick={() => setFormOpen(false)}
+                >
+                  <ArrowLeft className="size-3.5" aria-hidden />
+                  Back to results
+                </Button>
+              )}
+            </div>
+            {planning.isError && (
+              <p
+                role="alert"
+                className="mb-3.5 flex items-start gap-2 rounded-lg border border-danger/25 bg-danger/6 px-3 py-2.5 text-[13px] text-danger lg:hidden"
+              >
+                <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+                {planning.error.message}
+              </p>
+            )}
             <TripForm
               onSubmit={handleSubmit}
               busy={planning.isPending}
@@ -106,8 +160,7 @@ export default function App() {
           <section
             className={cn(
               'border-t border-line p-4 text-[13px] text-ink-2',
-              // On small screens the results follow the form directly.
-              (plan || planning.isPending) && 'max-lg:hidden',
+              !showForm && 'max-lg:hidden',
             )}
           >
             <h2 className="font-semibold text-ink">How routes are ranked</h2>
@@ -131,27 +184,30 @@ export default function App() {
           </section>
         </aside>
 
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div className={cn('flex min-h-0 min-w-0 flex-1 flex-col', showForm && 'max-lg:hidden')}>
           {/* Comparison: the routes side by side, recommended first. */}
           {(plan || planning.isPending || planning.isError) && (
             <section
               aria-label="Route options"
               aria-live="polite"
-              className="shrink-0 border-b border-line bg-canvas p-3"
+              className="shrink-0 border-b border-line bg-canvas p-3 max-md:py-2.5"
             >
               {planning.isError && (
                 <p
                   role="alert"
-                  className="flex items-start gap-2 rounded-lg border border-danger/25 bg-danger/6 px-3 py-2.5 text-[13px] text-danger"
+                  className="max-lg:hidden flex items-start gap-2 rounded-lg border border-danger/25 bg-danger/6 px-3 py-2.5 text-[13px] text-danger"
                 >
                   <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
                   {planning.error.message}
                 </p>
               )}
               {planning.isPending && (
-                <div className="grid gap-3 md:grid-cols-3" aria-label="Loading routes">
+                <div className={CARD_ROW} aria-label="Loading routes">
                   {[0, 1, 2].map((i) => (
-                    <div key={i} className="h-[118px] animate-pulse rounded-lg bg-line/70" />
+                    <div
+                      key={i}
+                      className={cn(CARD_SLOT, 'h-[118px] animate-pulse rounded-lg bg-line/70')}
+                    />
                   ))}
                 </div>
               )}
@@ -160,7 +216,8 @@ export default function App() {
                   {!plan.recommendation.travel_advised && (
                     <p
                       role="alert"
-                      className="flex items-start gap-2 rounded-lg border border-risk-no-travel/30 bg-risk-no-travel/8 px-3 py-2.5 text-[13px] text-[#5b229a]"
+                      // On phones the header already carries this verdict.
+                      className="flex items-start gap-2 rounded-lg border border-risk-no-travel/30 max-md:sr-only bg-risk-no-travel/8 px-3 py-2.5 text-[13px] text-[#5b229a]"
                     >
                       <OctagonAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
                       <span>
@@ -181,26 +238,39 @@ export default function App() {
                       {plan.notice}
                     </p>
                   )}
-                  <div className="grid gap-3 md:grid-cols-3">
+                  <div className={CARD_ROW}>
                     {orderedRoutes.map((option) => (
-                      <RouteCard
-                        key={option.index}
-                        route={option}
-                        selected={option.index === selectedRoute}
-                        recommended={option.index === plan.recommendation.route_index}
-                        travelAdvised={plan.recommendation.travel_advised}
-                        longestMi={longestMi}
-                        onSelect={selectRoute}
-                      />
+                      <div key={option.index} className={CARD_SLOT}>
+                        <RouteCard
+                          route={option}
+                          selected={option.index === selectedRoute}
+                          recommended={option.index === plan.recommendation.route_index}
+                          travelAdvised={plan.recommendation.travel_advised}
+                          longestMi={longestMi}
+                          onSelect={selectRoute}
+                        />
+                      </div>
                     ))}
                   </div>
+                  <Segmented
+                    label="Show"
+                    value={mobileView}
+                    onChange={setMobileView}
+                    options={MOBILE_VIEWS}
+                    className="flex lg:hidden"
+                  />
                 </div>
               )}
             </section>
           )}
 
           <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-            <main className="relative h-[62vh] min-w-0 shrink-0 lg:h-auto lg:flex-1">
+            <main
+              className={cn(
+                'relative min-h-0 min-w-0 flex-1',
+                plan && mobileView === 'details' && 'max-lg:hidden',
+              )}
+            >
               <Suspense fallback={<div className="absolute inset-0 animate-pulse bg-subtle" />}>
                 <MapView
                   plan={plan}
@@ -218,12 +288,12 @@ export default function App() {
               </Suspense>
               {plan && (
                 <>
-                  <div className="pointer-events-none absolute top-2.5 right-2.5 left-14 flex justify-end">
+                  <div className="pointer-events-none absolute top-2.5 right-2.5 left-14 z-10 flex justify-end">
                     <div className="pointer-events-auto max-w-full overflow-x-auto rounded-lg">
                       <Legend />
                     </div>
                   </div>
-                  <div className="absolute right-3 bottom-7 left-3 mx-auto max-w-[620px]">
+                  <div className="absolute right-3 bottom-7 left-3 z-10 mx-auto max-w-[620px] max-md:right-2 max-md:bottom-6 max-md:left-2">
                     <ForecastDock
                       start={plan.heatmap.start}
                       hours={plan.heatmap.hours}
@@ -247,7 +317,13 @@ export default function App() {
             </main>
 
             {plan && route && (
-              <aside className="panel-in flex min-h-0 shrink-0 flex-col border-line bg-surface max-lg:border-t lg:w-[400px] lg:border-l">
+              <aside
+                className={cn(
+                  // On small screens the whole panel scrolls; on desktop only the tab body does.
+                  'panel-in flex min-h-0 flex-col border-line bg-surface max-lg:flex-1 max-lg:overflow-y-auto lg:w-[400px] lg:shrink-0 lg:border-l',
+                  mobileView === 'map' && 'max-lg:hidden',
+                )}
+              >
                 <RouteDetail
                   plan={plan}
                   route={route}

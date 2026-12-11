@@ -122,7 +122,9 @@ export const CheckpointTable = memo(function CheckpointTable({
                     <Icon className={cn('size-3', !sorted && 'opacity-50')} aria-hidden />
                   </button>
                 ) : (
-                  <span className="text-ink-3">{label}</span>
+                  <span className="inline-flex items-center text-ink-3 pointer-coarse:min-h-10">
+                    {label}
+                  </span>
                 )}
                 <span className="block text-[10px] leading-tight font-normal text-ink-3">
                   {layout.unit ?? '\u00a0'}

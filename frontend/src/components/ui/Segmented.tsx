@@ -36,7 +36,7 @@ export function Segmented<T extends string>({
             'flex-1 rounded-md font-medium text-ink-3 transition-colors duration-150 hover:text-ink data-[state=on]:bg-surface data-[state=on]:text-ink data-[state=on]:shadow-[0_0_0_1px_var(--color-line),0_1px_2px_rgb(14_21_36/0.08)]',
             size === 'md'
               ? 'h-8 px-3 text-[13px] pointer-coarse:h-10'
-              : 'h-6.5 px-2.5 text-xs pointer-coarse:h-10 pointer-coarse:px-3',
+              : 'h-6.5 px-2.5 text-xs pointer-coarse:h-9',
           )}
         >
           {option.label}
