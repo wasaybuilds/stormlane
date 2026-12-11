@@ -8,6 +8,7 @@ from urllib.parse import quote
 from ..domain import LatLon, Place, Route
 from ..exceptions import NoRouteFound, ProviderError
 from ..geo import METERS_PER_MILE
+from ..timing import timing_profile
 from .http import get_json
 
 _BASE_URL = "https://api.tomtom.com"
@@ -30,15 +31,18 @@ class TomTomRouting:
         body = get_json(
             "routing",
             f"{_BASE_URL}/routing/1/calculateRoute/{locations}/json",
-            {
-                "key": self._api_key,
-                "maxAlternatives": _ALTERNATIVES,
-                "travelMode": "truck",
-                "vehicleCommercial": "true",
-                "vehicleWeight": round(gross_lb * _KG_PER_LB),
-                "departAt": departure.isoformat(timespec="seconds"),
-                "routeRepresentation": "polyline",
-            },
+            [
+                ("key", self._api_key),
+                ("maxAlternatives", _ALTERNATIVES),
+                ("travelMode", "truck"),
+                ("vehicleCommercial", "true"),
+                ("vehicleWeight", round(gross_lb * _KG_PER_LB)),
+                ("departAt", departure.isoformat(timespec="seconds")),
+                ("routeRepresentation", "polyline"),
+                # Cumulative time and distance along the route, for ETAs.
+                ("extendedRouteRepresentation", "travelTime"),
+                ("extendedRouteRepresentation", "distance"),
+            ],
         )
         raw_routes = body.get("routes") or []
         if not raw_routes:
@@ -56,10 +60,18 @@ def _parse_route(raw: dict) -> Route:  # type: ignore[type-arg]
         for point in leg["points"]
     )
     summary = raw["summary"]
+    distance_mi = summary["lengthInMeters"] / METERS_PER_MILE
+    duration_s = float(summary["travelTimeInSeconds"])
+    marks = [
+        (float(mark["distanceInMeters"]), float(mark["travelTimeInSeconds"]))
+        for mark in raw.get("progress") or []
+        if "distanceInMeters" in mark and "travelTimeInSeconds" in mark
+    ]
     return Route(
         points=points,
-        distance_mi=summary["lengthInMeters"] / METERS_PER_MILE,
-        duration_s=float(summary["travelTimeInSeconds"]),
+        distance_mi=distance_mi,
+        duration_s=duration_s,
+        timing=timing_profile(marks, distance_mi, duration_s),
     )
 
 

@@ -9,10 +9,12 @@ for a truck.
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any
 
 from ..domain import LatLon, Place, Route
 from ..exceptions import NoRouteFound, ProviderError
-from ..geo import METERS_PER_MILE
+from ..geo import METERS_PER_MILE, cumulative_miles
+from ..timing import timing_profile
 from .http import get_json
 
 _OSRM_URL = "https://router.project-osrm.org/route/v1/driving"
@@ -28,22 +30,45 @@ class OsrmRouting:
         body = get_json(
             "routing",
             f"{_OSRM_URL}/{coordinates}",
-            {"alternatives": _MAX_ROUTES, "overview": "full", "geometries": "geojson"},
+            {
+                "alternatives": _MAX_ROUTES,
+                "overview": "full",
+                "geometries": "geojson",
+                "annotations": "duration",
+            },
         )
         raw_routes = body.get("routes") or []
         if body.get("code") != "Ok" or not raw_routes:
             raise NoRouteFound("No route was found between those places.")
         try:
-            return [
-                Route(
-                    points=tuple(LatLon(lat, lon) for lon, lat in raw["geometry"]["coordinates"]),
-                    distance_mi=raw["distance"] / METERS_PER_MILE,
-                    duration_s=float(raw["duration"]),
-                )
-                for raw in raw_routes[:_MAX_ROUTES]
-            ]
+            return [_parse_route(raw) for raw in raw_routes[:_MAX_ROUTES]]
         except (KeyError, TypeError, ValueError) as error:
             raise ProviderError("The routing service returned an unexpected response.") from error
+
+
+def _parse_route(raw: dict[str, Any]) -> Route:
+    points = tuple(LatLon(lat, lon) for lon, lat in raw["geometry"]["coordinates"])
+    distance_mi = raw["distance"] / METERS_PER_MILE
+    duration_s = float(raw["duration"])
+    # One duration per segment of the full geometry.
+    segment_s = [
+        float(seconds)
+        for leg in raw.get("legs") or []
+        for seconds in (leg.get("annotation") or {}).get("duration") or []
+    ]
+    marks: list[tuple[float, float]] = []
+    if len(segment_s) == len(points) - 1:
+        elapsed = 0.0
+        marks.append((0.0, elapsed))
+        for miles, seconds in zip(cumulative_miles(points)[1:], segment_s, strict=True):
+            elapsed += seconds
+            marks.append((miles, elapsed))
+    return Route(
+        points=points,
+        distance_mi=distance_mi,
+        duration_s=duration_s,
+        timing=timing_profile(marks, distance_mi, duration_s),
+    )
 
 
 class PhotonGeocoding:

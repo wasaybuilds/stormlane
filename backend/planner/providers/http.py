@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Mapping
 from typing import Any
 
 import httpx
@@ -20,7 +21,10 @@ _client = httpx.Client(
 )
 
 
-def get_json(provider: str, url: str, params: dict[str, Any] | None = None) -> Any:
+Params = Mapping[str, Any] | list[tuple[str, Any]]
+
+
+def get_json(provider: str, url: str, params: Params | None = None) -> Any:
     """GET ``url`` and return its JSON body.
 
     ``provider`` is used in logs and error messages. Query parameters are never

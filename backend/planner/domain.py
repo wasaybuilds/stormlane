@@ -45,12 +45,23 @@ class Place:
 
 
 @dataclass(frozen=True, slots=True)
+class TimingPoint:
+    """How long the truck has been driving when it reaches a distance."""
+
+    distance_mi: float
+    elapsed_s: float
+
+
+@dataclass(frozen=True, slots=True)
 class Route:
     """One route option as returned by a routing provider."""
 
     points: tuple[LatLon, ...]
     distance_mi: float
     duration_s: float
+    #: The provider's travel-time profile along the route, in distance order.
+    #: Empty when the provider gives only a total.
+    timing: tuple[TimingPoint, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,3 +143,13 @@ class Recommendation:
     reason: str
     #: False when even the best route has No Travel miles.
     travel_advised: bool
+
+
+@dataclass(frozen=True, slots=True)
+class DepartureAdvice:
+    """A later departure at which the best route is less risky."""
+
+    departure: datetime
+    delay_h: int
+    route_index: int
+    worst_level: RiskLevel

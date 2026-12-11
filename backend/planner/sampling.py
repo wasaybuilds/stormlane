@@ -5,7 +5,7 @@ from __future__ import annotations
 from bisect import bisect_left
 from datetime import datetime, timedelta
 
-from .domain import LatLon, Route, Stop
+from .domain import LatLon, Route, Stop, TimingPoint
 from .geo import cumulative_miles, interpolate
 
 ALLOWED_INTERVALS_MI = (10, 25, 50)
@@ -44,8 +44,8 @@ def spans(distances: list[float]) -> list[float]:
 def sample_stops(route: Route, interval_mi: float, departure: datetime) -> tuple[Stop, ...]:
     """Stops every ``interval_mi`` along ``route`` with their ETAs.
 
-    ETAs assume the route's average speed throughout: the provider's travel
-    time is spread over the route in proportion to distance.
+    ETAs follow the provider's travel-time profile when the route has one, so
+    slow stretches push later stops back. See ``elapsed_seconds``.
     """
     if len(route.points) < 2 or route.distance_mi <= 0:
         raise ValueError("route needs at least two points and a positive length")
@@ -58,16 +58,39 @@ def sample_stops(route: Route, interval_mi: float, departure: datetime) -> tuple
 
     stops = []
     for distance, span in zip(distances, spans(distances), strict=True):
-        fraction = distance / route.distance_mi
         stops.append(
             Stop(
                 location=_point_at(route.points, line_miles, distance * scale),
                 distance_mi=distance,
-                eta=departure + timedelta(seconds=route.duration_s * fraction),
+                eta=departure + timedelta(seconds=elapsed_seconds(route, distance)),
                 span_mi=span,
             )
         )
     return tuple(stops)
+
+
+def elapsed_seconds(route: Route, distance_mi: float) -> float:
+    """Driving time from the origin to ``distance_mi`` along ``route``.
+
+    Interpolates the provider's travel-time profile. Without one, the total
+    travel time is spread over the route in proportion to distance.
+    """
+    timing = route.timing
+    if len(timing) < 2 or route.distance_mi <= 0:
+        return route.duration_s * distance_mi / route.distance_mi
+    if distance_mi <= timing[0].distance_mi:
+        return timing[0].elapsed_s
+    if distance_mi >= timing[-1].distance_mi:
+        return timing[-1].elapsed_s
+    i = bisect_left(timing, distance_mi, key=_timing_distance)
+    before, after = timing[i - 1], timing[i]
+    leg = after.distance_mi - before.distance_mi
+    fraction = (distance_mi - before.distance_mi) / leg if leg > 0 else 0.0
+    return before.elapsed_s + (after.elapsed_s - before.elapsed_s) * fraction
+
+
+def _timing_distance(point: TimingPoint) -> float:
+    return point.distance_mi
 
 
 def _point_at(points: tuple[LatLon, ...], line_miles: list[float], target_mi: float) -> LatLon:
