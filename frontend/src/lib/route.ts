@@ -1,24 +1,38 @@
-import type { Checkpoint } from '../api/types'
+import type { Checkpoint, RiskLevel } from '../api/types'
 import { RISK } from './risk'
 
+/** A stretch of route at one risk level; start and end are fractions 0..1. */
+export interface RiskRun {
+  start: number
+  end: number
+  level: RiskLevel
+}
+
 /**
- * Colour stops for a MapLibre `line-gradient`, as [fraction, colour] pairs.
- * Each checkpoint colours the road halfway back to the previous checkpoint
- * and halfway on to the next, matching how the backend totals miles per level.
+ * The route as consecutive stretches of equal risk. Each checkpoint covers
+ * the road halfway back to the previous checkpoint and halfway on to the
+ * next, matching how the backend totals miles per level.
  */
-export function riskStops(checkpoints: Checkpoint[], totalMi: number): [number, string][] {
-  const stops: [number, string][] = []
+export function riskRuns(checkpoints: Checkpoint[], totalMi: number): RiskRun[] {
+  const runs: RiskRun[] = []
   checkpoints.forEach((checkpoint, i) => {
-    const color = RISK[checkpoint.level].color
-    if (i === 0) {
-      stops.push([0, color])
+    const current = runs[runs.length - 1]
+    if (!current) {
+      runs.push({ start: 0, end: 1, level: checkpoint.level })
       return
     }
-    if (color === stops[stops.length - 1][1]) return
+    if (checkpoint.level === current.level) return
     const boundary = (checkpoints[i - 1].distance_mi + checkpoint.distance_mi) / 2 / totalMi
-    if (boundary > stops[stops.length - 1][0] && boundary < 1) stops.push([boundary, color])
+    if (boundary <= current.start || boundary >= 1) return
+    current.end = boundary
+    runs.push({ start: boundary, end: 1, level: checkpoint.level })
   })
-  return stops
+  return runs
+}
+
+/** Colour stops for a MapLibre `line-gradient`, as [fraction, colour] pairs. */
+export function riskStops(checkpoints: Checkpoint[], totalMi: number): [number, string][] {
+  return riskRuns(checkpoints, totalMi).map((run) => [run.start, RISK[run.level].color])
 }
 
 /** A `step` expression over line-progress built from `riskStops`. */

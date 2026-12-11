@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Checkpoint, RiskLevel } from '../api/types'
 import { RISK } from './risk'
-import { pointAlong, riskGradient, riskStops } from './route'
+import { pointAlong, riskGradient, riskRuns, riskStops } from './route'
 
 function checkpoints(levels: RiskLevel[], spacingMi = 25): Checkpoint[] {
   return levels.map((level, index) => ({
@@ -24,6 +24,21 @@ function checkpoints(levels: RiskLevel[], spacingMi = 25): Checkpoint[] {
 }
 
 const [low, , high, severe] = RISK.map((risk) => risk.color)
+
+describe('riskRuns', () => {
+  it('covers the whole route with consecutive stretches', () => {
+    expect(riskRuns(checkpoints([0, 0, 2, 3, 0]), 100)).toEqual([
+      { start: 0, end: 0.375, level: 0 },
+      { start: 0.375, end: 0.625, level: 2 },
+      { start: 0.625, end: 0.875, level: 3 },
+      { start: 0.875, end: 1, level: 0 },
+    ])
+  })
+
+  it('is empty without checkpoints', () => {
+    expect(riskRuns([], 100)).toEqual([])
+  })
+})
 
 describe('riskStops', () => {
   it('changes colour halfway between checkpoints of different levels', () => {
