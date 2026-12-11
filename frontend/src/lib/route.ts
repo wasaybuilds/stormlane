@@ -70,3 +70,26 @@ export function pointAlong(line: [number, number][], fraction: number): [number,
     line[i - 1][1] + (line[i][1] - line[i - 1][1]) * t,
   ]
 }
+
+/**
+ * How far along the route the truck is at `timeMs`, as a fraction of its
+ * length, read from the checkpoint ETAs. Null before departure or after arrival.
+ */
+export function progressAt(
+  checkpoints: readonly Pick<Checkpoint, 'distance_mi' | 'eta'>[],
+  timeMs: number,
+): number | null {
+  const last = checkpoints.at(-1)
+  if (!last || last.distance_mi <= 0) return null
+  for (let i = 1; i < checkpoints.length; i++) {
+    const before = Date.parse(checkpoints[i - 1].eta)
+    const after = Date.parse(checkpoints[i].eta)
+    if (timeMs < before) return null
+    if (timeMs <= after) {
+      const t = after === before ? 0 : (timeMs - before) / (after - before)
+      const from = checkpoints[i - 1].distance_mi
+      return (from + (checkpoints[i].distance_mi - from) * t) / last.distance_mi
+    }
+  }
+  return null
+}

@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Place, TripPlan } from '../api/types'
 import { heatmapFeatures, weightProperty, type Metric } from '../lib/heatmap'
 import { RISK, routeLetter, routeName } from '../lib/risk'
-import { pointAlong, riskGradient } from '../lib/route'
+import { pointAlong, progressAt, riskGradient } from '../lib/route'
 import { checkpointPopup } from './checkpointPopup'
 
 // MapLibre looks for its worker next to its own module, which a bundler moves.
@@ -371,11 +371,11 @@ export function MapView({
     const map = mapRef.current
     const route = plan?.routes[selectedRoute]
     if (!map || !ready || !plan || !route) return
-    const elapsedS =
-      (new Date(plan.heatmap.start).getTime() - new Date(plan.departure).getTime()) / 1000 +
-      hour * 3600
-    const fraction = elapsedS / route.summary.duration_s
-    if (fraction < 0 || fraction > 1) return
+    const fraction = progressAt(
+      route.checkpoints,
+      new Date(plan.heatmap.start).getTime() + hour * 3_600_000,
+    )
+    if (fraction === null) return
     const node = document.createElement('div')
     node.className = 'truck-marker'
     node.title = `Truck position at +${hour} h`

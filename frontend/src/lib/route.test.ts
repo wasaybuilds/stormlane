@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Checkpoint, RiskLevel } from '../api/types'
 import { RISK } from './risk'
-import { pointAlong, riskGradient, riskRuns, riskStops } from './route'
+import { pointAlong, progressAt, riskGradient, riskRuns, riskStops } from './route'
 
 function checkpoints(levels: RiskLevel[], spacingMi = 25): Checkpoint[] {
   return levels.map((level, index) => ({
@@ -90,5 +90,28 @@ describe('pointAlong', () => {
   it('interpolates by distance, not by vertex count', () => {
     expect(pointAlong(line, 0.5)[1]).toBeCloseTo(1.5)
     expect(pointAlong(line, 1 / 3)[1]).toBeCloseTo(1)
+  })
+})
+
+describe('progressAt', () => {
+  // 100 miles: the first 50 take three hours, the last 50 take one.
+  const stops = [
+    { distance_mi: 0, eta: '2026-01-10T08:00:00+00:00' },
+    { distance_mi: 50, eta: '2026-01-10T11:00:00+00:00' },
+    { distance_mi: 100, eta: '2026-01-10T12:00:00+00:00' },
+  ]
+  const at = (time: string) => progressAt(stops, Date.parse(time))
+
+  it('follows the checkpoint ETAs rather than an average speed', () => {
+    expect(at('2026-01-10T08:00:00+00:00')).toBe(0)
+    expect(at('2026-01-10T09:30:00+00:00')).toBeCloseTo(0.25)
+    expect(at('2026-01-10T11:30:00+00:00')).toBeCloseTo(0.75)
+    expect(at('2026-01-10T12:00:00+00:00')).toBe(1)
+  })
+
+  it('is null before departure and after arrival', () => {
+    expect(at('2026-01-10T07:59:00+00:00')).toBeNull()
+    expect(at('2026-01-10T12:01:00+00:00')).toBeNull()
+    expect(progressAt([], 0)).toBeNull()
   })
 })

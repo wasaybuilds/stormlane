@@ -2,8 +2,8 @@ import { useMutation } from '@tanstack/react-query'
 import { CircleAlert, Info, OctagonAlert } from 'lucide-react'
 import { lazy, Suspense, useCallback, useMemo, useState } from 'react'
 import { planTrip } from './api/client'
-import type { Place } from './api/types'
 import { AppHeader } from './components/AppHeader'
+import { DepartureAdvice } from './components/DepartureAdvice'
 import { ForecastDock } from './components/ForecastDock'
 import { Legend } from './components/Legend'
 import { RouteCard } from './components/RouteCard'
@@ -27,7 +27,8 @@ const RANKING = [
 ]
 
 export default function App() {
-  const [endpoints, setEndpoints] = useState<{ origin: Place; destination: Place } | null>(null)
+  const [trip, setTrip] = useState<Trip | null>(null)
+  const endpoints = trip
   const [selectedRoute, setSelectedRoute] = useState(0)
   const [selectedCheckpoint, setSelectedCheckpoint] = useState<number | null>(null)
   const [hour, setHour] = useState(0)
@@ -55,10 +56,17 @@ export default function App() {
   const { mutate } = planning
   const handleSubmit = useCallback(
     (trip: Trip) => {
-      setEndpoints({ origin: trip.origin, destination: trip.destination })
+      setTrip(trip)
       mutate(trip)
     },
     [mutate],
+  )
+  // Plan the same trip again for a suggested departure time.
+  const planAt = useCallback(
+    (departure: string) => {
+      if (trip) handleSubmit({ ...trip, request: { ...trip.request, departure } })
+    },
+    [trip, handleSubmit],
   )
   const selectRoute = useCallback((index: number) => {
     setSelectedRoute(index)
@@ -89,7 +97,11 @@ export default function App() {
         <aside className="shrink-0 border-line bg-surface max-lg:border-b lg:w-[320px] lg:overflow-y-auto lg:border-r">
           <section aria-label="Trip" className="p-4">
             <h1 className="mb-3.5 text-sm font-semibold">Plan a trip</h1>
-            <TripForm onSubmit={handleSubmit} busy={planning.isPending} />
+            <TripForm
+              onSubmit={handleSubmit}
+              busy={planning.isPending}
+              plannedDeparture={trip?.request.departure ?? null}
+            />
           </section>
           <section
             className={cn(
@@ -159,6 +171,9 @@ export default function App() {
                         {routeName(plan.recommendation.route_index)} is the least affected.
                       </span>
                     </p>
+                  )}
+                  {plan.departure_advice && (
+                    <DepartureAdvice advice={plan.departure_advice} onPlan={planAt} />
                   )}
                   {plan.notice && (
                     <p className="flex items-center gap-2 text-xs text-ink-2">

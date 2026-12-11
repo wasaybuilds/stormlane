@@ -61,12 +61,21 @@ export interface Heatmap {
   snow_in_hr: number[][]
 }
 
+/** A later departure at which the best route is less risky. */
+export interface DepartureAdvice {
+  departure: string
+  delay_h: number
+  route_index: number
+  worst_level: RiskLevel
+}
+
 export interface TripPlan {
   departure: string
   load_lb: number
   interval_mi: IntervalMi
   notice: string | null
   recommendation: { route_index: number; reason: string; travel_advised: boolean }
+  departure_advice: DepartureAdvice | null
   routes: RoutePlan[]
   heatmap: Heatmap
 }

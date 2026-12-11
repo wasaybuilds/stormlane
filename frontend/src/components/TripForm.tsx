@@ -45,12 +45,25 @@ const inputClass =
   'h-9 w-full rounded-lg border border-line bg-surface px-2.5 text-[13px] transition-[border-color,box-shadow] duration-150 outline-none hover:border-line-strong focus:border-accent focus:shadow-[0_0_0_3px_var(--color-accent-soft)]'
 const labelClass = 'mb-1.5 block text-xs font-medium text-ink-2'
 
-export function TripForm({ onSubmit, busy }: { onSubmit: (trip: Trip) => void; busy: boolean }) {
+interface Props {
+  onSubmit: (trip: Trip) => void
+  busy: boolean
+  /** ISO time of the trip being shown. The departure box follows it when it changes. */
+  plannedDeparture?: string | null
+}
+
+export function TripForm({ onSubmit, busy, plannedDeparture = null }: Props) {
   const [origin, setOrigin] = useState<Place | null>(null)
   const [destination, setDestination] = useState<Place | null>(null)
   // Bumped when an example is applied, so the place boxes pick up the new text.
   const [exampleCount, setExampleCount] = useState(0)
   const [departure, setDeparture] = useState(defaultDeparture)
+  // A trip planned from outside the form (a suggested departure) updates the box.
+  const [seenDeparture, setSeenDeparture] = useState(plannedDeparture)
+  if (plannedDeparture !== seenDeparture) {
+    setSeenDeparture(plannedDeparture)
+    if (plannedDeparture) setDeparture(toLocalInputValue(new Date(plannedDeparture)))
+  }
   const [loadLb, setLoadLb] = useState('40000')
   const [interval, setInterval] = useState<IntervalMi>(25)
   const [error, setError] = useState<string | null>(null)
