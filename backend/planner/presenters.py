@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any
 
-from .domain import Checkpoint, Place, RiskLevel, RoutePlan
+from .domain import Checkpoint, DepartureAdvice, Place, RiskLevel, RoutePlan
 from .geo import simplify
 from .services import Heatmap, TripPlan
 
@@ -35,8 +35,20 @@ def plan_payload(plan: TripPlan) -> dict[str, Any]:
             "reason": plan.recommendation.reason,
             "travel_advised": plan.recommendation.travel_advised,
         },
+        "departure_advice": _advice_payload(plan.departure_advice),
         "routes": [_route_payload(i, route, plan) for i, route in enumerate(plan.routes)],
         "heatmap": _heatmap_payload(plan.heatmap),
+    }
+
+
+def _advice_payload(advice: DepartureAdvice | None) -> dict[str, Any] | None:
+    if advice is None:
+        return None
+    return {
+        "departure": advice.departure.isoformat(),
+        "delay_h": advice.delay_h,
+        "route_index": advice.route_index,
+        "worst_level": int(advice.worst_level),
     }
 
 

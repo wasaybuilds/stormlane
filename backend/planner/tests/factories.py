@@ -69,3 +69,17 @@ class FakeWeather:
         self.calls.append((len(locations), start, hours))
         length = hours if self.hours_available is None else self.hours_available
         return [HourlyForecast(start=start, samples=(self.sample,) * length) for _ in locations]
+
+
+class ClearingWeather:
+    """``storm`` everywhere for the first ``clears_after_h`` hours, then calm."""
+
+    def __init__(self, storm: WeatherSample, clears_after_h: int) -> None:
+        self.storm = storm
+        self.clears_after_h = clears_after_h
+
+    def hourly(
+        self, locations: Sequence[LatLon], start: datetime, hours: int
+    ) -> list[HourlyForecast]:
+        samples = tuple(self.storm if hour < self.clears_after_h else CALM for hour in range(hours))
+        return [HourlyForecast(start=start, samples=samples) for _ in locations]

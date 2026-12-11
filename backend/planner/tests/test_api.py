@@ -10,7 +10,7 @@ from planner.domain import LatLon, Place, Route
 from planner.exceptions import NoRouteFound, ProviderError
 from planner.services import HEATMAP_HOURS
 
-from .factories import FakeRouting, FakeWeather, straight_route, weather
+from .factories import ClearingWeather, FakeRouting, FakeWeather, straight_route, weather
 
 
 @pytest.fixture(autouse=True)
@@ -101,6 +101,34 @@ def test_plan_flags_no_travel(client: APIClient, monkeypatch: pytest.MonkeyPatch
     use_providers(monkeypatch, three_routes(), FakeWeather(weather(wind=60)))
     data = client.post("/api/plan", plan_body(), format="json").json()
     assert data["recommendation"]["travel_advised"] is False
+
+
+def test_plan_suggests_a_later_departure_when_the_storm_clears(
+    client: APIClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(providers, "routing_provider", lambda: FakeRouting(three_routes()))
+    monkeypatch.setattr(
+        providers, "weather_provider", lambda: ClearingWeather(weather(wind=60), clears_after_h=9)
+    )
+    body = plan_body()
+    data = client.post("/api/plan", body, format="json").json()
+
+    assert data["recommendation"]["travel_advised"] is False
+    advice = data["departure_advice"]
+    assert advice["worst_level"] == 0
+    assert 1 <= advice["delay_h"] <= 10
+    departure = datetime.fromisoformat(body["departure"])
+    assert datetime.fromisoformat(advice["departure"]) == departure + timedelta(
+        hours=advice["delay_h"]
+    )
+
+
+def test_plan_has_no_departure_advice_in_calm_weather(
+    client: APIClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    use_providers(monkeypatch, three_routes())
+    data = client.post("/api/plan", plan_body(), format="json").json()
+    assert data["departure_advice"] is None
 
 
 def test_plan_reports_when_fewer_than_three_routes_exist(

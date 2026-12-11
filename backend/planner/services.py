@@ -6,16 +6,16 @@ import math
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
+from . import departure as departures
 from . import ranking, risk
 from .corridor import CorridorGrid, corridor_grid
 from .domain import (
-    Checkpoint,
+    DepartureAdvice,
     HourlyForecast,
     LatLon,
     Recommendation,
     RiskLevel,
     RoutePlan,
-    Stop,
     WeatherSample,
 )
 from .exceptions import ForecastUnavailable
@@ -50,6 +50,8 @@ class TripPlan:
     recommendation: Recommendation
     heatmap: Heatmap
     notice: str | None
+    #: A later, safer departure, when the best route is Severe or worse.
+    departure_advice: DepartureAdvice | None
 
 
 def plan_trip(
@@ -71,13 +73,28 @@ def plan_trip(
     longest_trip_h = max(route.duration_s for route in routes) / 3600
     hours = max(HEATMAP_HOURS, math.ceil(longest_trip_h) + 2)
     stop_locations = [stop.location for stops in stops_by_route for stop in stops]
-    forecasts = weather.hourly([*stop_locations, *grid.points], start, hours)
-    stop_forecasts = iter(forecasts[: len(stop_locations)])
+    locations = [*stop_locations, *grid.points]
+    try:
+        # The extra hours let the planner test later departures.
+        forecasts = weather.hourly(locations, start, hours + departures.SEARCH_WINDOW_H)
+    except ForecastUnavailable:
+        forecasts = weather.hourly(locations, start, hours)
     grid_forecasts = forecasts[len(stop_locations) :]
+    forecasts_by_route = []
+    offset = 0
+    for stops in stops_by_route:
+        forecasts_by_route.append(forecasts[offset : offset + len(stops)])
+        offset += len(stops)
 
     plans = []
-    for route, stops in zip(routes, stops_by_route, strict=True):
-        checkpoints = tuple(_checkpoint(stop, next(stop_forecasts), load_lb) for stop in stops)
+    for route, stops, stop_forecasts in zip(
+        routes, stops_by_route, forecasts_by_route, strict=True
+    ):
+        checkpoints = departures.checkpoints_at(stops, stop_forecasts, load_lb)
+        if checkpoints is None:
+            raise ForecastUnavailable(
+                "The forecast does not cover the whole trip. Choose an earlier departure."
+            )
         plans.append(
             RoutePlan(
                 route=route,
@@ -85,6 +102,7 @@ def plan_trip(
                 summary=ranking.summarise(route, checkpoints),
             )
         )
+    recommendation = ranking.recommend([plan.summary for plan in plans])
 
     notice = None
     if len(plans) < ROUTES_WANTED:
@@ -96,7 +114,7 @@ def plan_trip(
         load_lb=load_lb,
         interval_mi=interval_mi,
         routes=tuple(plans),
-        recommendation=ranking.recommend([plan.summary for plan in plans]),
+        recommendation=recommendation,
         heatmap=Heatmap(
             start=start,
             grid=grid,
@@ -106,16 +124,15 @@ def plan_trip(
             ),
         ),
         notice=notice,
+        departure_advice=departures.later_departure(
+            departure=departure,
+            routes=routes,
+            stops_by_route=stops_by_route,
+            forecasts_by_route=forecasts_by_route,
+            load_lb=load_lb,
+            current_worst=plans[recommendation.route_index].summary.worst_level,
+        ),
     )
-
-
-def _checkpoint(stop: Stop, forecast: HourlyForecast, load_lb: float) -> Checkpoint:
-    sample = forecast.at(stop.eta)
-    if sample is None:
-        raise ForecastUnavailable(
-            "The forecast does not cover the whole trip. Choose an earlier departure."
-        )
-    return Checkpoint(stop=stop, weather=sample, risk=risk.assess(sample, load_lb))
 
 
 def _heat_cell(location: LatLon, forecast: HourlyForecast, load_lb: float) -> HeatCell:
