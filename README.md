@@ -3,7 +3,7 @@
 Weather-aware truck routing. Enter an origin, destination, departure time and load weight; StormLane compares up to three routes against the forecast for the hour the truck will reach each point, and recommends the safest one.
 
 - **Live app:** _added after deployment_
-- **Stack:** React + TypeScript (Vite, MapLibre GL, TanStack Query, Tailwind) and Django + Django REST Framework
+- **Stack:** React + TypeScript (Vite, Tailwind, MapLibre GL, TanStack Query and Table, Radix UI, Recharts) and Django + Django REST Framework
 
 ## What it does
 
@@ -11,7 +11,9 @@ Weather-aware truck routing. Enter an origin, destination, departure time and lo
 - Places a checkpoint every 10, 25 or 50 miles and reads the forecast at each one for the truck's estimated arrival time there.
 - Classifies each checkpoint as Low, Moderate, High, Severe or No Travel from wind, rain, snow and load weight.
 - Ranks the routes and explains which criterion decided the recommendation.
-- Draws every route on the map coloured by risk, with clickable checkpoints and a summary card per route.
+- Draws every route on the map coloured by risk, with clickable checkpoints.
+- Compares the routes side by side: each card shows the route as a strip coloured by risk in travel order.
+- Shows the selected route in a detail panel: a sortable checkpoint table and a chart of wind, rain or snow along the route against the risk limits.
 - Shows a weather heatmap over the trip corridor with a 0–48 hour slider. The slider can show combined risk, wind, rain or snow.
 
 ## Run it locally
@@ -51,8 +53,10 @@ GitHub Actions runs the same commands on every push.
 ```
 frontend/src
   api/          typed client for the two endpoints
-  components/   TripForm, PlaceInput, RouteCard, CheckpointList, MapView, ForecastSlider, Legend
-  lib/          pure helpers: heatmap weights, route gradient, formatting
+  components/   AppHeader, TripForm, PlaceInput, RouteCard, RiskRibbon, RouteDetail,
+                CheckpointTable, ConditionsChart, MapView, ForecastDock, Legend
+  components/ui Button, Segmented, Tabs (styled Radix primitives)
+  lib/          pure helpers: heatmap weights, route risk runs, formatting
 
 backend/planner
   domain.py     frozen dataclasses and the RiskLevel enum
