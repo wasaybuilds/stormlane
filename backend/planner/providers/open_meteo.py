@@ -28,14 +28,17 @@ class OpenMeteoWeather:
     ) -> list[HourlyForecast]:
         start = start.astimezone(UTC).replace(minute=0, second=0, microsecond=0)
         keys = [_rounded(location) for location in locations]
+        unique = list(dict.fromkeys(keys))
+        # One round trip for all lookups, which matters when the cache is remote.
+        cached = cache.get_many([_cache_key(key, start, hours) for key in unique])
         found: dict[tuple[float, float], HourlyForecast] = {}
         missing = []
-        for key in dict.fromkeys(keys):
-            cached = cache.get(_cache_key(key, start, hours))
-            if cached is None:
+        for key in unique:
+            forecast = cached.get(_cache_key(key, start, hours))
+            if forecast is None:
                 missing.append(key)
             else:
-                found[key] = cached
+                found[key] = forecast
 
         chunks = [
             missing[i : i + _LOCATIONS_PER_REQUEST]
@@ -45,9 +48,12 @@ class OpenMeteoWeather:
             for chunk, forecasts in zip(
                 chunks, pool.map(lambda c: _fetch(c, start, hours), chunks), strict=True
             ):
-                for key, forecast in zip(chunk, forecasts, strict=True):
-                    found[key] = forecast
-                    cache.set(_cache_key(key, start, hours), forecast, _CACHE_SECONDS)
+                fresh = dict(zip(chunk, forecasts, strict=True))
+                found.update(fresh)
+                cache.set_many(
+                    {_cache_key(key, start, hours): value for key, value in fresh.items()},
+                    _CACHE_SECONDS,
+                )
         return [found[key] for key in keys]
 
 

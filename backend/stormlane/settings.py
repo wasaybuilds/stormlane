@@ -49,12 +49,30 @@ WSGI_APPLICATION = "stormlane.wsgi.application"
 # The app keeps no data of its own, so there is no database.
 DATABASES: dict[str, dict[str, str]] = {}
 
-CACHES = {
-    "default": {
-        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
-        "OPTIONS": {"MAX_ENTRIES": 20_000},
+
+def cache_config(redis_url: str) -> dict[str, dict[str, object]]:
+    """Weather responses and rate-limit counters live in the cache.
+
+    With ``REDIS_URL`` set they are shared by every worker and survive a
+    restart. Without it each process keeps its own in-memory copy.
+    """
+    if redis_url:
+        return {
+            "default": {
+                "BACKEND": "django.core.cache.backends.redis.RedisCache",
+                "LOCATION": redis_url,
+                "KEY_PREFIX": "stormlane",
+            }
+        }
+    return {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "OPTIONS": {"MAX_ENTRIES": 20_000},
+        }
     }
-}
+
+
+CACHES = cache_config(os.environ.get("REDIS_URL", ""))
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [],
